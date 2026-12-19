@@ -1,7 +1,7 @@
 name: Dependabot security fixes
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 # Metadata only. Never check out or execute PR code with this token.
