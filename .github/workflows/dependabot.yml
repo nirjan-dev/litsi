@@ -1,0 +1,46 @@
+name: Dependabot security fixes
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+# Metadata only. Never check out or execute PR code with this token.
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: >-
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.base_ref == github.event.repository.default_branch &&
+      github.event.pull_request.commits == 1 &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        id: metadata
+      - name: Queue verified security fixes behind required CI
+        if: steps.metadata.outputs.dependency-group == 'security-fixes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          UPDATES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        shell: bash
+        run: |
+          # Check every update; a group summary can hide an unknown version.
+          if ! jq -e 'length > 0 and all(.[];
+            .packageEcosystem == "npm_and_yarn" and
+            (.updateType == "version-update:semver-patch" or .updateType == "version-update:semver-minor")
+          )' <<< "$UPDATES"; then
+            echo 'Manual review required for this group.'
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --slurp |
+            jq -e 'flatten | length > 0 and all(.[]; .status == "modified" and
+              (.filename == "package.json" or .filename == "pnpm-lock.yaml"))'
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
