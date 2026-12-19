@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js 22 and pnpm 9.11.0 (the repository's package-manager version).
+- Node.js 24.15.0 or newer in the 24.x line and pnpm 9.11.0 (the repository's package-manager version).
 - Git and a current browser with WebRTC support.
 - Cloudflare TURN credentials for complete call connectivity; see [the setup guide](./self-hosting#cloudflare-turn-credentials).
 

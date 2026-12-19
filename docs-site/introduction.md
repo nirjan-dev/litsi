@@ -1,6 +1,6 @@
 # A smaller way to meet
 
-Litsi is an open-source, account-free video chat app built with Nuxt 3, Vue, Nuxt UI 2, and simple-peer. It is a deliberately bounded portfolio project: small-group conversations, a readable codebase, and a deployment you can understand.
+Litsi is an open-source, account-free video chat app built with Nuxt 4, Vue, Nuxt UI 4, and simple-peer. It is a deliberately bounded portfolio project: small-group conversations, a readable codebase, and a deployment you can understand.
 
 ## Try the real app
 
