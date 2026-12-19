@@ -18,7 +18,7 @@ This is a deliberately bounded realtime-networking prototype, not a managed conf
 
 ## Run locally
 
-Use Node.js 22 and pnpm 9.11.0:
+Use Node.js 24.15.0 or newer in the 24.x line and pnpm 9.11.0:
 
 ```sh
 pnpm install --frozen-lockfile
