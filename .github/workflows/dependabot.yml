@@ -24,11 +24,13 @@ jobs:
       - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         id: metadata
       - name: Queue verified security fixes behind required CI
-        if: steps.metadata.outputs.dependency-group == 'security-fixes'
+        if: steps.metadata.outputs.dependency-group == 'security-fixes' || steps.metadata.outputs.dependency-group == ''
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GROUP: ${{ steps.metadata.outputs.dependency-group }}
           UPDATES: ${{ steps.metadata.outputs.updated-dependencies-json }}
         shell: bash
         run: |
@@ -37,10 +39,26 @@ jobs:
             .packageEcosystem == "npm_and_yarn" and
             (.updateType == "version-update:semver-patch" or .updateType == "version-update:semver-minor")
           )' <<< "$UPDATES"; then
-            echo 'Manual review required for this group.'
+            echo 'Manual review required for these versions.'
             exit 0
           fi
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --slurp |
             jq -e 'flatten | length > 0 and all(.[]; .status == "modified" and
               (.filename == "package.json" or .filename == "pnpm-lock.yaml"))'
+          if [[ -z "$GROUP" ]]; then
+            # Standalone updates have no security label in signed metadata.
+            # Match the exact replacement and check all additions, including transitive ones.
+            changes=$(gh api "repos/$GITHUB_REPOSITORY/dependency-graph/compare/$BASE_SHA...$HEAD_SHA" --paginate --slurp)
+            if ! jq -e --argjson updates "$UPDATES" '
+              $updates[0] as $dep | flatten |
+              ($updates | length) == 1 and
+              all(.[] | select(.change_type == "added"); .vulnerabilities == []) and
+              (map(select(.ecosystem == "npm" and .name == $dep.dependencyName and .manifest == "pnpm-lock.yaml")) |
+                any(.[]; .change_type == "removed" and .version == $dep.prevVersion and (.vulnerabilities | length) > 0) and
+                any(.[]; .change_type == "added" and .version == $dep.newVersion))
+            ' <<< "$changes"; then
+              echo 'Manual review required: no verified clean security replacement.'
+              exit 0
+            fi
+          fi
           gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
